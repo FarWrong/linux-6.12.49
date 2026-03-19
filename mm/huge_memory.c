@@ -2316,6 +2316,17 @@ int change_huge_pmd(struct mmu_gather *tlb, struct vm_area_struct *vma,
 		 */
 		entry = pmd_clear_uffd_wp(entry);
 
+	/*
+	 * Shared writable devmap PMDs can carry uffd-wp state directly. When
+	 * resolving uffd-wp, restore write+dirty unconditionally instead of
+	 * relying on the generic writenotify write-upgrade path: the resolve is
+	 * the explicit permission grant for this entry.
+	 */
+	if (uffd_wp_resolve && !pmd_write(entry) && pmd_devmap(entry) &&
+	    (vma->vm_flags & (VM_WRITE | VM_SHARED)) ==
+	    (VM_WRITE | VM_SHARED))
+		entry = pmd_mkwrite(pmd_mkdirty(entry), vma);
+
 	/* See change_pte_range(). */
 	if ((cp_flags & MM_CP_TRY_CHANGE_WRITABLE) && !pmd_write(entry) &&
 	    can_change_pmd_writable(vma, addr, entry))

@@ -304,10 +304,10 @@ again:
 		goto out;
 
 	ret = false;
-	if (!pmd_present(_pmd) || pmd_devmap(_pmd))
+	if (!pmd_present(_pmd))
 		goto out;
 
-	if (pmd_trans_huge(_pmd)) {
+	if (pmd_devmap(_pmd) || pmd_trans_huge(_pmd)) {
 		if (!pmd_write(_pmd) && (reason & VM_UFFD_WP))
 			ret = true;
 		goto out;

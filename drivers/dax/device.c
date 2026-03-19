@@ -119,6 +119,15 @@ static vm_fault_t __dev_dax_pte_fault(struct dev_dax *dev_dax,
 	if (userfaultfd_minor(vmf->vma))
 		return handle_userfault(vmf, VM_UFFD_MINOR);
 
+	/*
+	 * Devdax installs PFN mappings directly in the fault path. If a write
+	 * fault hits a UFFD-WP registered range before a PTE exists, hand it to
+	 * userspace instead of inserting a writable mapping.
+	 */
+	if ((vmf->flags & FAULT_FLAG_WRITE) && userfaultfd_wp(vmf->vma) &&
+	    !userfaultfd_wp_async(vmf->vma))
+		return handle_userfault(vmf, VM_UFFD_WP);
+
 	if (dev_dax->align > PAGE_SIZE) {
 		dev_dbg(dev, "alignment (%#x) > fault size (%#x)\n",
 			dev_dax->align, fault_size);
@@ -160,6 +169,15 @@ static vm_fault_t __dev_dax_pmd_fault(struct dev_dax *dev_dax,
 	 */
 	if (userfaultfd_minor(vmf->vma))
 		return handle_userfault(vmf, VM_UFFD_MINOR);
+
+	/*
+	 * Devdax installs PFN mappings directly in the fault path. If a write
+	 * fault hits a UFFD-WP registered range before a PMD exists, hand it to
+	 * userspace instead of inserting a writable mapping.
+	 */
+	if ((vmf->flags & FAULT_FLAG_WRITE) && userfaultfd_wp(vmf->vma) &&
+	    !userfaultfd_wp_async(vmf->vma))
+		return handle_userfault(vmf, VM_UFFD_WP);
 
 	if (dev_dax->align > PMD_SIZE) {
 		dev_dbg(dev, "alignment (%#x) > fault size (%#x)\n",
@@ -212,6 +230,15 @@ static vm_fault_t __dev_dax_pud_fault(struct dev_dax *dev_dax,
 	 */
 	if (userfaultfd_minor(vmf->vma))
 		return handle_userfault(vmf, VM_UFFD_MINOR);
+
+	/*
+	 * Devdax installs PFN mappings directly in the fault path. If a write
+	 * fault hits a UFFD-WP registered range before a PUD exists, hand it to
+	 * userspace instead of inserting a writable mapping.
+	 */
+	if ((vmf->flags & FAULT_FLAG_WRITE) && userfaultfd_wp(vmf->vma) &&
+	    !userfaultfd_wp_async(vmf->vma))
+		return handle_userfault(vmf, VM_UFFD_WP);
 
 	if (dev_dax->align > PUD_SIZE) {
 		dev_dbg(dev, "alignment (%#x) > fault size (%#x)\n",

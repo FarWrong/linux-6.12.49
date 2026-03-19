@@ -297,16 +297,22 @@ static long change_pte_range(struct mmu_gather *tlb,
  * Return true if we want to split THPs into PTE mappings in change
  * protection procedure, false otherwise.
  */
+static inline bool uffd_wp_huge_dax(struct vm_area_struct *vma)
+{
+	return vma_is_dax(vma) && vma_kernel_pagesize(vma) == PMD_SIZE;
+}
+
 static inline bool
 pgtable_split_needed(struct vm_area_struct *vma, unsigned long cp_flags)
 {
 	/*
 	 * pte markers only resides in pte level, if we need pte markers,
-	 * we need to split.  For example, we cannot wr-protect a file thp
-	 * (e.g. 2M shmem) because file thp is handled differently when
-	 * split by erasing the pmd so far.
+	 * we need to split.  PMD-sized DAX mappings can carry uffd-wp state at
+	 * the huge-entry level, so keep them intact and let change_huge_pmd()
+	 * handle wr-protection directly.
 	 */
-	return (cp_flags & MM_CP_UFFD_WP) && !vma_is_anonymous(vma);
+	return (cp_flags & MM_CP_UFFD_WP) && !vma_is_anonymous(vma) &&
+	       !uffd_wp_huge_dax(vma);
 }
 
 /*
@@ -318,6 +324,14 @@ pgtable_populate_needed(struct vm_area_struct *vma, unsigned long cp_flags)
 {
 	/* If not within ioctl(UFFDIO_WRITEPROTECT), then don't bother */
 	if (!(cp_flags & MM_CP_UFFD_WP))
+		return false;
+
+	/*
+	 * PMD-sized DAX mappings can carry uffd-wp state at the huge-entry
+	 * level, so do not populate lower page tables just to install pte
+	 * markers.
+	 */
+	if (uffd_wp_huge_dax(vma))
 		return false;
 
 	/* Populate if the userfaultfd mode requires pte markers */
