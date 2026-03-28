@@ -1368,6 +1368,14 @@ static void insert_pfn_pmd(struct vm_area_struct *vma, unsigned long addr,
 		entry = maybe_pmd_mkwrite(entry, vma);
 	}
 
+	/* DAX devmap: if the VMA is registered for UFFD write-protect,
+	 * new PMDs must be born write-protected so that the first write
+	 * triggers a UFFD WP event instead of silently succeeding.
+	 * This avoids requiring userspace to pre-fault every PMD just
+	 * to make UFFDIO_WRITEPROTECT effective on DAX mappings. */
+	if (pfn_t_devmap(pfn) && userfaultfd_wp(vma))
+		entry = pmd_mkuffd_wp(entry);
+
 	if (pgtable) {
 		pgtable_trans_huge_deposit(mm, pmd, pgtable);
 		mm_inc_nr_ptes(mm);
